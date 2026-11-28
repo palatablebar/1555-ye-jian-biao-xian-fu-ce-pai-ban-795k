@@ -10,10 +10,20 @@ class Verification:
     parameters: tuple
     size: int
     positives: int | None
+    zones: tuple[tuple[str, tuple[float, float]], ...] = ()
 
     def __post_init__(self):
         if self.size < 0 or self.positives is not None and not 0 <= self.positives <= self.size:
             raise ValueError('校准回查计数失衡')
+        if len({zone for zone, _ in self.zones}) != len(self.zones):
+            raise ValueError('分区校准区间重复')
+
+    def zone_parameters(self, cohort):
+        """Return the zone's own decay interval, or None when it was never calibrated."""
+        for zone, parameters in self.zones:
+            if zone == cohort:
+                return parameters
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +33,7 @@ class Assessment:
     lower: float | None
     upper: float | None
     uncertain: bool
+    zone_calibrated: bool = True
 
 
 @dataclass(frozen=True, slots=True)

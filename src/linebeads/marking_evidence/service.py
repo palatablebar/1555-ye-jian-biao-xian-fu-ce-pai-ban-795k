@@ -44,7 +44,9 @@ def check_flow(intake, windows, dispatched):
     totals=Counter()
     for actual in dispatched.jobs:
         if actual.state=='已分派':
-            totals.update({actual.cohort:actual.cost})
+            # Borrowed tickets consume slots from the lending zone, so charge the
+            # lender here to keep the zone ledger reconcilable with used_by_group.
+            totals.update({(actual.borrowed_from or actual.cohort):actual.cost})
     if totals != dict(dispatched.used_by_group):
         raise ArithmeticError('分区剩余额度结果不相符')
     return LedgerCheck(accepted+isolated,isolated,len(windows.excluded),sum(states.values()),dispatched.capacity,
@@ -55,7 +57,8 @@ def close_batch(dataset,intake,windows,dispatched,feature_id,model_kind,mode):
     verified=check_flow(intake,windows,dispatched)
     whole=data_fingerprint(dataset)
     scenario=policy_fingerprint(dispatched.capacity,mode,feature_id,model_kind)
-    path=tuple((order.key,order.state,order.cost,order.reason,order.estimate) for order in dispatched.jobs)
+    path=tuple((order.key,order.state,order.cost,order.reason,order.borrowed_from,order.estimate)
+               for order in dispatched.jobs)
     digest=sha256((whole+'|'+scenario+'|'+compact(path)+'|'+compact(verified.states)).encode()).hexdigest()[4:20]
     return BatchReceipt(digest,whole,scenario,verified,path)
 

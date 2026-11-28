@@ -1,3 +1,4 @@
+from collections import defaultdict
 from math import ceil, isfinite, fsum, sqrt
 from statistics import median
 
@@ -21,6 +22,8 @@ def ranked_error(samples, coverage):
 def gauge_reference(observations, coverage):
     expected = []
     potential = []
+    per_zone_expected = defaultdict(list)
+    per_zone_potential = defaultdict(list)
     for instrument in observations:
         if not instrument.observed or instrument.outcome is None:
             continue
@@ -29,13 +32,22 @@ def gauge_reference(observations, coverage):
             raise ValueError('仪表复测必须有有限误差')
         scale = physical_residual_scale(instrument)
         divergence = (reading-book)/scale
-        expected.append(max(0.,divergence))
-        potential.append(max(0.,-divergence))
+        down = max(0.,divergence)
+        up = max(0.,-divergence)
+        expected.append(down)
+        potential.append(up)
+        per_zone_expected[instrument.cohort].append(down)
+        per_zone_potential[instrument.cohort].append(up)
     if not expected:
         return Verification('sparse-interval',(),0,None)
     outer_calibration = ranked_error(potential,max(coverage,.92))
     inner_calibration = ranked_error(expected,max(coverage,.80))
-    return Verification('night_wetness_bounds',(inner_calibration,outer_calibration),len(expected),None)
+    zones = tuple(
+        (zone, (ranked_error(per_zone_expected[zone],max(coverage,.80)),
+                ranked_error(per_zone_potential[zone],max(coverage,.92))))
+        for zone in sorted(per_zone_expected)
+    )
+    return Verification('night_wetness_bounds',(inner_calibration,outer_calibration),len(expected),None,zones)
 
 
 def prepare_verification(pairs, *, coverage=.85):
@@ -46,11 +58,12 @@ def check_point(scored, bounds):
     if scored.score < 0 or not isfinite(scored.score):
         raise ValueError('仪表预测须为有限非负读数')
     if bounds.size == 0:
-        return Assessment(scored,scored.score,None,None,True)
-    inner,outer = bounds.parameters
+        return Assessment(scored,scored.score,None,None,True,False)
+    zone_parameters = bounds.zone_parameters(scored.cohort)
+    inner,outer = zone_parameters or bounds.parameters
     scale = physical_residual_scale(scored)
     limits = max(0.,scored.score-inner*scale), scored.score+outer*scale
-    return Assessment(scored,scored.score,*limits,False)
+    return Assessment(scored,scored.score,*limits,False,zone_parameters is not None)
 
 
 def validate_predictions(scored, prepared):

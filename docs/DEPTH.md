@@ -12,9 +12,9 @@ AI/ML · 传统ML · 中型
 | M2 | 铺面时段 | 截止日和成熟标签 | `src/linebeads/surface_windows/service.py` | `tests/test_surface_windows.py` |
 | M3 | 反光因素 | 原始数据到特征 | `src/linebeads/reflection_factors/service.py` | `tests/test_reflection_factors.py` |
 | M4 | 反光核估计 | 训练及可重复推断 | `src/linebeads/bead_kernel/service.py` | `tests/test_bead_kernel.py` |
-| M5 | 夜测回放 | 回放误差及可信区间 | `src/linebeads/night_accuracy/service.py` | `tests/test_night_accuracy.py` |
+| M5 | 夜测回放 | 回放误差、分区可信区间及借位校准 | `src/linebeads/night_accuracy/service.py` | `tests/test_night_accuracy.py` |
 | M6 | 季节分组 | 差异定位和外推审查 | `src/linebeads/seasonal_mix/service.py` | `tests/test_seasonal_mix.py` |
-| M7 | 复测工位 | 硬规则与额度分配 | `src/linebeads/retrocheck_slots/service.py` | `tests/test_retrocheck_slots.py` |
+| M7 | 复测工位 | 硬规则、额度分配与跨区借位单 | `src/linebeads/retrocheck_slots/service.py` | `tests/test_retrocheck_slots.py`、`tests/test_cross_zone_borrow.py` |
 | M8 | 标线留证 | 单据及额度证据 | `src/linebeads/marking_evidence/service.py` | `tests/test_marking_evidence.py` |
 
 ## 深度登记
@@ -28,5 +28,10 @@ AI/ML · 传统ML · 中型
 | TRAP-42 | 拟合窗口后才回传结果 | 依标签成熟时间屏蔽，未来数据不参与拟合 | `src/linebeads/surface_windows/service.py` | `tests/test_surface_windows.py::test_mature_label_cannot_cross_partition` |
 | TRAP-43 | 回放没有成熟记录 | 记录未定义状态，避免以零误差替代 | `src/linebeads/night_accuracy/service.py` | `tests/test_night_accuracy.py::test_no_outcome_gets_undefined_metrics` |
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/linebeads/night_accuracy/service.py` | `tests/test_night_accuracy.py::test_empty_calibration_requires_review` |
+| TRAP-45 | 衰减区间不按分区实绩校准 | 每区用本区残差算双侧区间，缺本区实绩回退合并区间并标记未校准 | `src/linebeads/night_accuracy/service.py` | `tests/test_night_accuracy.py::test_zone_interval_uses_only_its_own_calibration` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/linebeads/bead_kernel/service.py` | `tests/test_bead_kernel.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/linebeads/bead_kernel/service.py` | `tests/test_bead_kernel.py::test_mismatched_model_input_version_fails` |
+| TRAP-55 | 跨区借位单缺本区衰减区间 | 借入或借出区任缺本区校准区间即停止借位，单据留在本区候补 | `src/linebeads/retrocheck_slots/service.py` | `tests/test_retrocheck_slots.py::test_missing_zone_interval_stops_borrowing` |
+| TRAP-56 | 借位挤掉借出区上界达线本地单 | 借出区先留足本区上界达线单工位，只借余量 | `src/linebeads/retrocheck_slots/service.py` | `tests/test_retrocheck_slots.py::test_lender_reserves_free_quota_for_its_own_upper_line_tickets` |
+| TRAP-57 | 借出、借入与实际补派不平 | 三项合计必须相等，否则拒绝签发 | `src/linebeads/retrocheck_slots/service.py` | `tests/test_retrocheck_slots.py::test_borrow_evidence_reconciles_lent_borrowed_and_supplemental` |
+| TRAP-58 | 借位单换序或跨区拼凑 | 每单从同一区借足，换序结论一致 | `src/linebeads/retrocheck_slots/service.py` | `tests/test_retrocheck_slots.py::test_borrowing_is_stable_under_input_order` |

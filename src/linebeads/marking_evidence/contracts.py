@@ -27,4 +27,4 @@ class BatchReceipt:
     batch_hash: str
     policy_hash: str
     totals: LedgerCheck
-    decisions: tuple[tuple[str, str, int, str, float], ...]
+    decisions: tuple[tuple, ...]

@@ -45,3 +45,28 @@ def test_cutoff_slices_separate_underrun_and_overrun(prediction):
               for score,outcome in [(2.0,4.0),(3.0,2.0),(4.0,4.0)]]
     stats = boundary_diagnostics(checks,3)
     assert (stats['实绩超线'],stats['估计超线'],stats['额外复测'],stats['漏查']) == (2,2,1,1)
+
+
+def test_zone_interval_uses_only_its_own_calibration(prediction):
+    # Two zones with very different residual spread: each zone must use its own band.
+    wide = [replace(prediction,key=f'w{i}',cohort='宽区',score=10.,outcome=10.+i*4,observed=True) for i in range(4)]
+    tight = [replace(prediction,key=f't{i}',cohort='紧区',score=10.,outcome=10.+i*.2,observed=True) for i in range(4)]
+    bounds = prepare_verification(wide+tight)
+    wide_check = check_point(replace(prediction,cohort='宽区',score=10.),bounds)
+    tight_check = check_point(replace(prediction,cohort='紧区',score=10.),bounds)
+    assert wide_check.upper - wide_check.lower > tight_check.upper - tight_check.lower
+    assert wide_check.zone_calibrated and tight_check.zone_calibrated
+
+
+def test_zone_without_its_own_calibration_is_marked_uncalibrated(prediction):
+    source = replace(prediction,key='s1',cohort='有区',score=10.,outcome=12.,observed=True)
+    bounds = prepare_verification([source])
+    unseen = check_point(replace(prediction,key='s2',cohort='新临时区',score=10.),bounds)
+    assert not unseen.zone_calibrated
+    # It still carries the pooled interval but is flagged for review.
+    assert unseen.lower is not None and unseen.upper is not None
+
+
+def test_sparse_calibration_has_no_zone_bands(prediction):
+    bounds = prepare_verification([])
+    assert bounds.zones == ()

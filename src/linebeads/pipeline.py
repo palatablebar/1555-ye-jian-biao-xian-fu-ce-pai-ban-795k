@@ -65,6 +65,7 @@ def rows_for(plan, scored, vectors):
         order.append({'key': job.key, 'zone': job.cohort, 'estimate': job.estimate, 'interval': interval,
                       'state': job.state, 'cost': job.cost, 'reason': job.reason, 'evidence': job.summary,
                       'drivers': driver, 'missing': len(point.missing), 'hits': list(job.rule_hits),
+                      'borrowed_from': job.borrowed_from, 'borrowed_units': job.borrowed_units,
                       'measurements': dict(zip(('retro_cd', 'age_days', 'wet_pct', 'traffic_k', 'beads_g', 'surface_c'), point.input_values, strict=True)),
                       'unmeasured': list(point.missing), 'operations': feature_service.business_factors(vectors[job.key])})
     return order
@@ -139,6 +140,10 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     ]
     details[6]['operating_rows'] = operating_rows
     details[6]['operating_title'] = '标线干面对照单'
+    borrow_rows = dispatch_service.borrow_evidence(allocation)
+    if borrow_rows:
+        details[6]['summary'] += f'，跨区借位 {len(allocation.borrowings)} 单'
+        details[6]['records'].extend(borrow_rows)
     points = [{'label': row['key'], 'value': row['estimate'], 'state': row['state'], 'zone': row['zone'],
                'upper': row['interval'], 'cost': row['cost']} for row in sorted(row_list, key=lambda row: row['key'])]
     def estimate(vector):
